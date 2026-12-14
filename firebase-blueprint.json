@@ -1,0 +1,406 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user wallet, points balance, and earning statistics.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address (private to owner and admin)."
+        },
+        "pointsBalance": {
+          "type": "integer",
+          "description": "Current spendable reward points."
+        },
+        "totalPointsEarned": {
+          "type": "integer",
+          "description": "Cumulative points earned across all tasks."
+        },
+        "totalWithdrawnBdt": {
+          "type": "integer",
+          "description": "Total BDT requested or withdrawn."
+        },
+        "tasksCompletedCount": {
+          "type": "integer",
+          "description": "Total completed surveys, website visits, and bonus tasks."
+        },
+        "adsWatchedCount": {
+          "type": "integer",
+          "description": "Total rewarded video ads watched."
+        },
+        "dailyStreak": {
+          "type": "integer",
+          "description": "Current consecutive daily check-in streak."
+        },
+        "lastCheckInDate": {
+          "type": "string",
+          "description": "ISO date string (YYYY-MM-DD) of last daily bonus claim."
+        },
+        "referralCode": {
+          "type": "string",
+          "description": "Unique referral code for the user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "pointsBalance",
+        "totalPointsEarned",
+        "totalWithdrawnBdt",
+        "tasksCompletedCount",
+        "adsWatchedCount",
+        "dailyStreak",
+        "referralCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EarnTask": {
+      "title": "EarnTask",
+      "description": "Task created by platform admin for users to watch ads, complete surveys, or visit websites.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Task title."
+        },
+        "description": {
+          "type": "string",
+          "description": "Short instructions for completing the task."
+        },
+        "taskType": {
+          "type": "string",
+          "enum": ["REWARDED_AD", "SURVEY", "WEBSITE_VISIT"],
+          "description": "Category of earning task."
+        },
+        "rewardPoints": {
+          "type": "integer",
+          "description": "Points awarded to the user upon completion."
+        },
+        "estimatedPlatformRevenueBdt": {
+          "type": "number",
+          "description": "Estimated platform revenue in BDT generated per completion."
+        },
+        "actionUrl": {
+          "type": "string",
+          "description": "Destination URL for WEBSITE_VISIT tasks."
+        },
+        "surveyQuestion": {
+          "type": "string",
+          "description": "Prompt question for SURVEY tasks."
+        },
+        "surveyOptions": {
+          "type": "array",
+          "description": "Selectable multiple-choice options for SURVEY tasks."
+        },
+        "waitSeconds": {
+          "type": "integer",
+          "description": "Required stay duration in seconds for website visits."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the task is currently live for users."
+        },
+        "completionCount": {
+          "type": "integer",
+          "description": "Total times users completed this task."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of the admin who created the task."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when task was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when task was updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "taskType",
+        "rewardPoints",
+        "estimatedPlatformRevenueBdt",
+        "waitSeconds",
+        "active",
+        "completionCount",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TaskCompletion": {
+      "title": "TaskCompletion",
+      "description": "Immutable per-user record of a completed task or rewarded ad view.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner user UID."
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Identifier of the completed task."
+        },
+        "taskTitle": {
+          "type": "string",
+          "description": "Title of the completed task."
+        },
+        "taskType": {
+          "type": "string",
+          "enum": ["REWARDED_AD", "SURVEY", "WEBSITE_VISIT", "DAILY_BONUS"],
+          "description": "Type of completed task."
+        },
+        "pointsEarned": {
+          "type": "integer",
+          "description": "Points credited to the user."
+        },
+        "estimatedRevenueBdt": {
+          "type": "number",
+          "description": "Platform revenue contribution in BDT."
+        },
+        "surveyAnswer": {
+          "type": "string",
+          "description": "Optional selected response for survey tasks."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of completion (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "taskId",
+        "taskTitle",
+        "taskType",
+        "pointsEarned",
+        "estimatedRevenueBdt",
+        "createdAt"
+      ]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "User bKash or Nagad payout request and admin fulfillment status.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Requesting user UID."
+        },
+        "userName": {
+          "type": "string",
+          "description": "Requesting user display name."
+        },
+        "userEmail": {
+          "type": "string",
+          "description": "Requesting user email."
+        },
+        "method": {
+          "type": "string",
+          "enum": ["BKASH", "NAGAD"],
+          "description": "Bangladeshi mobile financial service provider."
+        },
+        "accountNumber": {
+          "type": "string",
+          "description": "11-digit Bangladeshi mobile number (01XXXXXXXXX)."
+        },
+        "pointsDeducted": {
+          "type": "integer",
+          "description": "Points redeemed for this withdrawal."
+        },
+        "amountBdt": {
+          "type": "integer",
+          "description": "Requested payout amount in BDT."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "PAID", "REJECTED"],
+          "description": "Current payout state."
+        },
+        "transactionId": {
+          "type": "string",
+          "description": "bKash/Nagad TrxID entered by admin upon payout."
+        },
+        "adminNote": {
+          "type": "string",
+          "description": "Optional status note from admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when requested (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when status updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "method",
+        "accountNumber",
+        "pointsDeducted",
+        "amountBdt",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RevenueEvent": {
+      "title": "RevenueEvent",
+      "description": "Platform revenue and user reward audit entry per ad or task completion.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "User UID generating the event."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["REWARDED_AD", "SURVEY", "WEBSITE_VISIT", "DAILY_BONUS"],
+          "description": "Revenue source category."
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Related task ID."
+        },
+        "userPointsAwarded": {
+          "type": "integer",
+          "description": "Points credited to the user."
+        },
+        "userRewardBdt": {
+          "type": "number",
+          "description": "Equivalent user payout liability in BDT."
+        },
+        "platformGrossRevenueBdt": {
+          "type": "number",
+          "description": "Estimated gross platform revenue in BDT."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the event (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "sourceType",
+        "taskId",
+        "userPointsAwarded",
+        "userRewardBdt",
+        "platformGrossRevenueBdt",
+        "createdAt"
+      ]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Monetization rates and AdMob unit configuration managed by admin.",
+      "type": "object",
+      "properties": {
+        "pointsPerBdt": {
+          "type": "integer",
+          "description": "Number of points equal to 1 BDT."
+        },
+        "minWithdrawBdt": {
+          "type": "integer",
+          "description": "Minimum withdrawal threshold in BDT."
+        },
+        "rewardedAdUnitId": {
+          "type": "string",
+          "description": "AdMob Rewarded Ad Unit ID."
+        },
+        "bannerAdUnitId": {
+          "type": "string",
+          "description": "AdMob Banner Ad Unit ID."
+        },
+        "rewardedAdPoints": {
+          "type": "integer",
+          "description": "Points rewarded per watched AdMob rewarded video."
+        },
+        "rewardedAdRevenueBdt": {
+          "type": "number",
+          "description": "Estimated AdMob eCPM revenue in BDT per rewarded video."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last config update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "pointsPerBdt",
+        "minWithdrawBdt",
+        "rewardedAdUnitId",
+        "bannerAdUnitId",
+        "rewardedAdPoints",
+        "rewardedAdRevenueBdt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Per-user wallet balance and earning profile."
+    },
+    "/users/{userId}/completions/{completionId}": {
+      "schema": {
+        "$ref": "#/entities/TaskCompletion"
+      },
+      "description": "Completed task and rewarded ad history scoped to user."
+    },
+    "/tasks/{taskId}": {
+      "schema": {
+        "$ref": "#/entities/EarnTask"
+      },
+      "description": "Admin-managed tasks including rewarded ad, survey, and website visit tasks."
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": {
+        "$ref": "#/entities/WithdrawalRequest"
+      },
+      "description": "bKash and Nagad withdrawal requests."
+    },
+    "/revenue_events/{eventId}": {
+      "schema": {
+        "$ref": "#/entities/RevenueEvent"
+      },
+      "description": "Platform revenue and user reward audit events."
+    },
+    "/platform_config/{configId}": {
+      "schema": {
+        "$ref": "#/entities/PlatformConfig"
+      },
+      "description": "Global AdMob and reward rate settings."
+    }
+  }
+}

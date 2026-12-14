@@ -1,0 +1,8 @@
+{
+  "name": "Remix KajPay",
+  "description": "Task-to-earn rewards app with bKash and Nagad withdrawal requests and an owner admin dashboard for managing tasks and payouts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

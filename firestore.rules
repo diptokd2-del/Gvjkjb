@@ -1,0 +1,283 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened global helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'diptok647@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity validation helpers
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.pointsBalance is int && data.pointsBalance >= 0 && data.pointsBalance <= 10000000 &&
+             data.totalPointsEarned is int && data.totalPointsEarned >= 0 && data.totalPointsEarned <= 100000000 &&
+             data.totalWithdrawnBdt is int && data.totalWithdrawnBdt >= 0 && data.totalWithdrawnBdt <= 10000000 &&
+             data.tasksCompletedCount is int && data.tasksCompletedCount >= 0 && data.tasksCompletedCount <= 1000000 &&
+             data.adsWatchedCount is int && data.adsWatchedCount >= 0 && data.adsWatchedCount <= 1000000 &&
+             data.dailyStreak is int && data.dailyStreak >= 0 && data.dailyStreak <= 3650 &&
+             (!('lastCheckInDate' in data) || (data.lastCheckInDate is string && data.lastCheckInDate.size() <= 20)) &&
+             data.referralCode is string && data.referralCode.size() >= 3 && data.referralCode.size() <= 24 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTaskCompletion(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.taskId is string && data.taskId.size() >= 1 && data.taskId.size() <= 128 &&
+             data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 120 &&
+             data.taskType in ['REWARDED_AD', 'SURVEY', 'WEBSITE_VISIT', 'DAILY_BONUS'] &&
+             data.pointsEarned is int && data.pointsEarned >= 1 && data.pointsEarned <= 5000 &&
+             data.estimatedRevenueBdt is number && data.estimatedRevenueBdt >= 0 && data.estimatedRevenueBdt <= 500 &&
+             (!('surveyAnswer' in data) || (data.surveyAnswer is string && data.surveyAnswer.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidEarnTask(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 300 &&
+             data.taskType in ['REWARDED_AD', 'SURVEY', 'WEBSITE_VISIT'] &&
+             data.rewardPoints is int && data.rewardPoints >= 1 && data.rewardPoints <= 5000 &&
+             data.estimatedPlatformRevenueBdt is number && data.estimatedPlatformRevenueBdt >= 0 && data.estimatedPlatformRevenueBdt <= 500 &&
+             (!('actionUrl' in data) || (data.actionUrl is string && data.actionUrl.size() <= 500)) &&
+             (!('surveyQuestion' in data) || (data.surveyQuestion is string && data.surveyQuestion.size() <= 200)) &&
+             (!('surveyOptions' in data) || (data.surveyOptions is list && data.surveyOptions.size() <= 6 && (data.surveyOptions.size() == 0 || data.surveyOptions[0] is string))) &&
+             data.waitSeconds is int && data.waitSeconds >= 0 && data.waitSeconds <= 120 &&
+             data.active is bool &&
+             data.completionCount is int && data.completionCount >= 0 && data.completionCount <= 10000000 &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWithdrawal(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+             (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 120)) &&
+             data.method in ['BKASH', 'NAGAD'] &&
+             data.accountNumber is string && data.accountNumber.matches('^01[3-9][0-9]{8}$') &&
+             data.pointsDeducted is int && data.pointsDeducted >= 1000 && data.pointsDeducted <= 10000000 &&
+             data.amountBdt is int && data.amountBdt >= 10 && data.amountBdt <= 100000 &&
+             data.status in ['PENDING', 'PAID', 'REJECTED'] &&
+             (!('transactionId' in data) || (data.transactionId is string && data.transactionId.size() <= 64)) &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRevenueEvent(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.sourceType in ['REWARDED_AD', 'SURVEY', 'WEBSITE_VISIT', 'DAILY_BONUS'] &&
+             data.taskId is string && data.taskId.size() >= 1 && data.taskId.size() <= 128 &&
+             data.userPointsAwarded is int && data.userPointsAwarded >= 1 && data.userPointsAwarded <= 5000 &&
+             data.userRewardBdt is number && data.userRewardBdt >= 0 && data.userRewardBdt <= 500 &&
+             data.platformGrossRevenueBdt is number && data.platformGrossRevenueBdt >= 0 && data.platformGrossRevenueBdt <= 500 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPlatformConfig(data) {
+      return data.pointsPerBdt is int && data.pointsPerBdt >= 10 && data.pointsPerBdt <= 10000 &&
+             data.minWithdrawBdt is int && data.minWithdrawBdt >= 10 && data.minWithdrawBdt <= 10000 &&
+             data.rewardedAdUnitId is string && data.rewardedAdUnitId.size() >= 10 && data.rewardedAdUnitId.size() <= 100 &&
+             data.bannerAdUnitId is string && data.bannerAdUnitId.size() >= 10 && data.bannerAdUnitId.size() <= 100 &&
+             data.rewardedAdPoints is int && data.rewardedAdPoints >= 1 && data.rewardedAdPoints <= 1000 &&
+             data.rewardedAdRevenueBdt is number && data.rewardedAdRevenueBdt >= 0 && data.rewardedAdRevenueBdt <= 100 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 4. Collection rules
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == userId &&
+                       incoming().pointsBalance == 0 &&
+                       incoming().totalPointsEarned == 0 &&
+                       incoming().totalWithdrawnBdt == 0 &&
+                       incoming().tasksCompletedCount == 0 &&
+                       incoming().adsWatchedCount == 0 &&
+                       incoming().dailyStreak == 0 &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'pointsBalance', 'totalPointsEarned', 'totalWithdrawnBdt', 'tasksCompletedCount', 'adsWatchedCount', 'dailyStreak', 'referralCode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'pointsBalance', 'totalPointsEarned', 'totalWithdrawnBdt', 'tasksCompletedCount', 'adsWatchedCount', 'dailyStreak', 'lastCheckInDate', 'referralCode', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().referralCode == existing().referralCode &&
+                       (
+                         isAdmin() ||
+                         (
+                           isOwner(userId) &&
+                           (
+                             // Action 1: Earn task or ad reward (bounded increment)
+                             (
+                               incoming().diff(existing()).affectedKeys().hasOnly(['pointsBalance', 'totalPointsEarned', 'tasksCompletedCount', 'adsWatchedCount', 'dailyStreak', 'lastCheckInDate', 'updatedAt']) &&
+                               incoming().pointsBalance >= existing().pointsBalance &&
+                               (incoming().pointsBalance - existing().pointsBalance) <= 5000 &&
+                               (incoming().totalPointsEarned - existing().totalPointsEarned) == (incoming().pointsBalance - existing().pointsBalance) &&
+                               incoming().tasksCompletedCount >= existing().tasksCompletedCount &&
+                               incoming().tasksCompletedCount <= existing().tasksCompletedCount + 1 &&
+                               incoming().adsWatchedCount >= existing().adsWatchedCount &&
+                               incoming().adsWatchedCount <= existing().adsWatchedCount + 1 &&
+                               incoming().dailyStreak >= existing().dailyStreak &&
+                               incoming().dailyStreak <= existing().dailyStreak + 1
+                             ) ||
+                             // Action 2: Deduct points for withdrawal request
+                             (
+                               incoming().diff(existing()).affectedKeys().hasOnly(['pointsBalance', 'totalWithdrawnBdt', 'updatedAt']) &&
+                               incoming().pointsBalance < existing().pointsBalance &&
+                               incoming().pointsBalance >= 0 &&
+                               incoming().totalWithdrawnBdt >= existing().totalWithdrawnBdt
+                             ) ||
+                             // Action 3: Sync display profile info
+                             incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
+                           )
+                         )
+                       );
+
+      allow delete: if false;
+
+      match /completions/{completionId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(completionId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(completionId) &&
+                         isOwner(userId) &&
+                         isValidTaskCompletion(incoming()) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'taskId', 'taskTitle', 'taskType', 'pointsEarned', 'estimatedRevenueBdt', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'taskId', 'taskTitle', 'taskType', 'pointsEarned', 'estimatedRevenueBdt', 'surveyAnswer', 'createdAt']);
+
+        allow update, delete: if false;
+      }
+    }
+
+    match /tasks/{taskId} {
+      allow get: if isSignedIn() && isValidId(taskId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+
+      allow create: if isAdmin() &&
+                       isValidId(taskId) &&
+                       isValidEarnTask(incoming()) &&
+                       incoming().completionCount == 0 &&
+                       incoming().keys().hasAll(['title', 'description', 'taskType', 'rewardPoints', 'estimatedPlatformRevenueBdt', 'waitSeconds', 'active', 'completionCount', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'description', 'taskType', 'rewardPoints', 'estimatedPlatformRevenueBdt', 'actionUrl', 'surveyQuestion', 'surveyOptions', 'waitSeconds', 'active', 'completionCount', 'createdBy', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(taskId) &&
+                       isValidEarnTask(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().createdBy == existing().createdBy &&
+                       (
+                         isAdmin() ||
+                         (
+                           existing().active == true &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['completionCount', 'updatedAt']) &&
+                           incoming().completionCount == existing().completionCount + 1
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(taskId);
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow get: if isSignedIn() && isValidId(withdrawalId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(withdrawalId) &&
+                       isValidWithdrawal(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       !('transactionId' in incoming()) &&
+                       !('adminNote' in incoming()) &&
+                       incoming().keys().hasAll(['userId', 'userName', 'method', 'accountNumber', 'pointsDeducted', 'amountBdt', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'userName', 'userEmail', 'method', 'accountNumber', 'pointsDeducted', 'amountBdt', 'status', 'transactionId', 'adminNote', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(withdrawalId) &&
+                       isValidWithdrawal(incoming()) &&
+                       isAdmin() &&
+                       existing().status == 'PENDING' &&
+                       incoming().status in ['PAID', 'REJECTED'] &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().method == existing().method &&
+                       incoming().accountNumber == existing().accountNumber &&
+                       incoming().pointsDeducted == existing().pointsDeducted &&
+                       incoming().amountBdt == existing().amountBdt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'transactionId', 'adminNote', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /revenue_events/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       isValidRevenueEvent(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'sourceType', 'taskId', 'userPointsAwarded', 'userRewardBdt', 'platformGrossRevenueBdt', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'sourceType', 'taskId', 'userPointsAwarded', 'userRewardBdt', 'platformGrossRevenueBdt', 'createdAt']);
+
+      allow update, delete: if false;
+    }
+
+    match /platform_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isAdmin();
+
+      allow create, update: if isAdmin() &&
+                               isValidId(configId) &&
+                               isValidPlatformConfig(incoming()) &&
+                               incoming().keys().hasAll(['pointsPerBdt', 'minWithdrawBdt', 'rewardedAdUnitId', 'bannerAdUnitId', 'rewardedAdPoints', 'rewardedAdRevenueBdt', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['pointsPerBdt', 'minWithdrawBdt', 'rewardedAdUnitId', 'bannerAdUnitId', 'rewardedAdPoints', 'rewardedAdRevenueBdt', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}

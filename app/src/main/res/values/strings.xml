@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">KajPay</string>
+    <string name="tagline">Complete tasks, watch ads, and withdraw via bKash or Nagad</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_earn">Earn</string>
+    <string name="nav_withdraw">Withdraw</string>
+    <string name="nav_profile">Profile</string>
+    <string name="nav_admin">Admin</string>
+    <string name="method_bkash">bKash</string>
+    <string name="method_nagad">Nagad</string>
+    <string name="cd_auth_hero">KajPay wallet illustration</string>
+    <string name="cd_tasks_banner">KajPay rewards header banner</string>
+    <string name="cd_copy_code">Copy code</string>
+    <string name="cd_share_referral">Share referral code</string>
+    <string name="cd_refresh">Refresh</string>
+</resources>
